@@ -570,6 +570,63 @@ describe('ACL', () => {
     });
   });
 
+  describe('public directory — readable by provisioned users without a grant', () => {
+    let caskFs;
+
+    before(async () => {
+      // bob is provisioned, but only granted /elsewhere
+      caskFs = await aclSetup({
+        directory: '/elsewhere',
+        role: 'other-readers',
+        user: 'bob',
+        permission: 'read',
+        seedFiles: [
+          { filePath: '/elsewhere/file.txt',          data: 'elsewhere' },
+          { filePath: '/open2/readme.txt',            data: 'public content' },
+          { filePath: '/open2/locked/secret.txt',     data: 'secret' },
+        ],
+      });
+
+      await caskFs.setDirectoryPublic({ directory: '/open2', permission: true, ignoreAcl: true });
+
+      // child gets its own non-public ACL
+      await caskFs.setDirectoryPermission({
+        directory: '/open2/locked',
+        principal: 'lockers',
+        permission: 'read',
+        ignoreAcl: true,
+      });
+    });
+
+    after(aclTeardown);
+
+    it('a provisioned user can ls() and read() a public directory', async () => {
+      const result = await caskFs.ls({ directory: '/open2', requestor: 'bob' });
+      assert.ok(result.files.some(f => f.filename === 'readme.txt'));
+
+      const buf = await caskFs.read({ filePath: '/open2/readme.txt', requestor: 'bob' });
+      assert.strictEqual(buf.toString(), 'public content');
+    });
+
+    it('a provisioned user cannot write() a public directory', async () => {
+      await assert.rejects(
+        () => caskFs.write({ filePath: '/open2/hacked.txt', data: Buffer.from('nope'), requestor: 'bob' }),
+        { name: 'AclAccessError' }
+      );
+    });
+
+    it('a private child of a public directory is denied to anonymous and provisioned users', async () => {
+      await assert.rejects(
+        () => caskFs.read({ filePath: '/open2/locked/secret.txt' }),
+        { name: 'AclAccessError' }
+      );
+      await assert.rejects(
+        () => caskFs.read({ filePath: '/open2/locked/secret.txt', requestor: 'bob' }),
+        { name: 'AclAccessError' }
+      );
+    });
+  });
+
   // ── 8. Admin bypasses ACL ─────────────────────────────────────────────────
 
   describe('admin role bypasses all ACL checks', () => {
