@@ -44,7 +44,7 @@ Each directory can have an Access Control List (ACL) which defines the which pri
 The default is no access.  Only members of the `admin` role can read, write, or manage files and directories.
 
 ### Public directories
-Additionally directory ACLs have a public flag which, when set to true, grants any unauthenticated user **read** permissions.
+Additionally directory ACLs have a public flag which, when set to true, grants every user **read** permissions, whether or not they are authenticated or have other grants.
 
 ## ACL CLI Methods
 

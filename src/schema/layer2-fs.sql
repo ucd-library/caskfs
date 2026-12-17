@@ -251,15 +251,14 @@ AS $$
 
   UNION ALL
 
-  -- Anonymous/public check
+  -- Public check, applies to every caller
   SELECT
     bool_or(rda.public),
     FALSE,
     FALSE
   FROM caskfs.directory_acl da
   JOIN caskfs.root_directory_acl rda USING (root_directory_acl_id)
-  WHERE da.directory_id = p_directory_id
-    AND p_user_id IS NULL;
+  WHERE da.directory_id = p_directory_id;
 $$;
 
 CREATE OR REPLACE FUNCTION caskfs.has_permission(
