@@ -4,6 +4,7 @@
 
 Overview:
  - [Directory ACL Operations: /acl/directory](#directory-acl-operations-acldirectory)
+   - [List Directory ACLs](#list-directory-acls)
    - [Get Directory ACL](#get-directory-acl)
    - [Set Directory Public Flag](#set-directory-public-flag)
    - [Grant a Directory Permission](#grant-a-directory-permission)
@@ -31,7 +32,7 @@ All endpoints require `Authorization: Bearer <token>` like the rest of the REST 
 - **Directory ACL operations** require the `admin` permission on that specific directory (a
   role granted `admin` there, or the global `admin` role) - see
   [Directory ACL](./rbac.md#directory-acl).
-- **Role/user operations and the permission test** are system-wide, not scoped to any
+- **Role/user operations, the directory ACL list and the permission test** are system-wide, not scoped to any
   directory, so they require the global `admin` role, with one exception:
   `GET /acl/users/{user}/roles` also allows a caller to look up **their own** roles without
   being an admin (used by `cask whoami`).
@@ -39,6 +40,22 @@ All endpoints require `Authorization: Bearer <token>` like the rest of the REST 
   identity.
 
 # Directory ACL Operations: /acl/directory
+
+## List Directory ACLs
+- GET /acl/directories
+
+   - Description: List the directories that own an ACL (directories that only inherit one are
+     not included), sorted by path ascending. Global admin only.
+   - Query Parameters:
+     - regex (string, optional): Case-insensitive POSIX regular expression matched against the directory path (Postgres `~*`).
+     - public (boolean, optional): Only list directories whose ACL is public. Default `false`.
+     - permissions (boolean, optional): Include each directory's permissions. Default `false`.
+     - limit (integer, optional): Max rows to return. Default 25, max 100.
+     - offset (integer, optional): Rows to skip. Default 0.
+   - Responses:
+     - 200 OK: `{ total, directories: [{ directory, directoryId, public, modified, permissions? }] }` - `permissions` (only with `permissions=true`) is `[{permission, principalType, principalName}]`.
+     - 400 Bad Request: `regex` is not a valid regular expression.
+     - 403 Forbidden: The requestor is not a global admin.
 
 ## Get Directory ACL
 - GET /acl/directory/{path+}

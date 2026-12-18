@@ -14,6 +14,7 @@ class AclStore extends BaseStore {
       setDirectoryPermission: new LruStore({name: 'acl.setDirectoryPermission'}),
       removeDirectoryPermission: new LruStore({name: 'acl.removeDirectoryPermission'}),
       removeDirectoryAcl: new LruStore({name: 'acl.removeDirectoryAcl'}),
+      directoryAcls: new LruStore({name: 'acl.directoryAcls'}),
       roles: new LruStore({name: 'acl.roles'}),
       createRole: new LruStore({name: 'acl.createRole'}),
       deleteRole: new LruStore({name: 'acl.deleteRole'}),

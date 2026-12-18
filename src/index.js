@@ -2629,6 +2629,34 @@ class CaskFs {
   }
 
   /**
+   * @method getDirectoryAcls
+   * @description List directories that own an ACL, sorted by path ascending, optionally
+   * filtered by a case-insensitive regex on the directory path. Global admin only.
+   *
+   * @param {Object|CaskFSContext} context
+   * @param {String} [context.regex] optional case-insensitive regex filter on directory path
+   * @param {Boolean} [context.publicOnly=false] only include directories whose ACL is public
+   * @param {Number} [context.limit=25] max rows to return
+   * @param {Number} [context.offset=0] rows to skip
+   * @param {Boolean} [context.includePermissions=false] include each directory's permissions
+   * @param {Object} context.dbClient Optional. database client instance, defaults to instance dbClient
+   * @returns {Promise<Object>} {total, directories: [{directory, directoryId, public, modified, permissions?}]}
+   */
+  async getDirectoryAcls(context={}) {
+    context = createContext(context, this.dbClient);
+    await this.allowAdminAction(context);
+
+    return acl.getRootDirectoryAcls({
+      regex: context.data.regex,
+      publicOnly: !!context.data.publicOnly,
+      limit: context.data.limit,
+      offset: context.data.offset,
+      includePermissions: !!context.data.includePermissions,
+      dbClient: context.data.dbClient || this.dbClient
+    });
+  }
+
+  /**
    * @method getUsers
    * @description Get defined users.
    *

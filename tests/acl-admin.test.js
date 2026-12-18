@@ -189,6 +189,55 @@ describe('CaskFs ACL admin methods', () => {
       });
       assert.strictEqual(canWrite, false);
     });
+
+    it('getDirectoryAcls lists only directories that own an ACL, sorted, regex-filtered and paginated', async () => {
+      const dirs = ['/dacl-list/zeta', '/dacl-list/Alpha', '/dacl-list/mid', '/dacl-list/mid/child'];
+      for ( const dir of dirs ) {
+        await caskFs.write({ filePath: `${dir}/file.txt`, data: Buffer.from('x'), requestor: 'setup', ignoreAcl: true });
+      }
+      await caskFs.setDirectoryPermission({ directory: '/dacl-list/zeta', principal: 'dacl-reader', permission: 'read' });
+      await caskFs.setDirectoryPermission({ directory: '/dacl-list/zeta', principal: 'dacl-user', principalType: 'user', permission: 'write' });
+      await caskFs.setDirectoryPublic({ directory: '/dacl-list/Alpha', permission: true });
+      await caskFs.setDirectoryPermission({ directory: '/dacl-list/mid', principal: 'dacl-reader', permission: 'read' });
+      // /dacl-list/mid/child only inherits, so it must not be listed
+
+      const all = await caskFs.getDirectoryAcls({ regex: '^/dacl-list/' });
+      assert.strictEqual(all.total, 3);
+      assert.deepStrictEqual(all.directories.map(d => d.directory), ['/dacl-list/Alpha', '/dacl-list/mid', '/dacl-list/zeta']);
+      assert.strictEqual(all.directories[0].public, true);
+      assert.strictEqual(all.directories[1].public, false);
+      assert.strictEqual(all.directories[0].permissions, undefined);
+
+      const insensitive = await caskFs.getDirectoryAcls({ regex: 'ALPHA$' });
+      assert.deepStrictEqual(insensitive.directories.map(d => d.directory), ['/dacl-list/Alpha']);
+
+      const page2 = await caskFs.getDirectoryAcls({ regex: '^/dacl-list/', limit: 2, offset: 2 });
+      assert.strictEqual(page2.total, 3);
+      assert.deepStrictEqual(page2.directories.map(d => d.directory), ['/dacl-list/zeta']);
+
+      const detailed = await caskFs.getDirectoryAcls({ regex: 'zeta', includePermissions: true });
+      assert.deepStrictEqual(detailed.directories[0].permissions, [
+        { permission: 'read', principalType: 'role', principalName: 'dacl-reader' },
+        { permission: 'write', principalType: 'user', principalName: 'dacl-user' }
+      ]);
+
+      const alphaDetailed = await caskFs.getDirectoryAcls({ regex: 'alpha', includePermissions: true });
+      assert.deepStrictEqual(alphaDetailed.directories[0].permissions, []);
+
+      const publicOnly = await caskFs.getDirectoryAcls({ regex: '^/dacl-list/', publicOnly: true });
+      assert.strictEqual(publicOnly.total, 1);
+      assert.deepStrictEqual(publicOnly.directories.map(d => d.directory), ['/dacl-list/Alpha']);
+
+      const publicNoMatch = await caskFs.getDirectoryAcls({ regex: '^/dacl-list/(mid|zeta)$', publicOnly: true });
+      assert.deepStrictEqual(publicNoMatch, { total: 0, directories: [] });
+
+      const noMatch = await caskFs.getDirectoryAcls({ regex: 'no-such-dir-xyz' });
+      assert.deepStrictEqual(noMatch, { total: 0, directories: [] });
+    });
+
+    it('getDirectoryAcls throws InvalidRegexError for a bad regex', async () => {
+      await assert.rejects(() => caskFs.getDirectoryAcls({ regex: '([' }), { name: 'InvalidRegexError' });
+    });
   });
 
   describe('when ACL is enabled', () => {
@@ -218,6 +267,7 @@ describe('CaskFs ACL admin methods', () => {
       getRole: () => caskFs.getRole({ requestor: 'nobody', role: 'x' }),
       getRoles: () => caskFs.getRoles({ requestor: 'nobody' }),
       getUsers: () => caskFs.getUsers({ requestor: 'nobody' }),
+      getDirectoryAcls: () => caskFs.getDirectoryAcls({ requestor: 'nobody' }),
       'getRoles with search/limit': () => caskFs.getRoles({ requestor: 'nobody', search: 'x', limit: 5 }),
       'getUsers with search/limit': () => caskFs.getUsers({ requestor: 'nobody', search: 'x', limit: 5 }),
       testPermission: () => caskFs.testPermission({ requestor: 'nobody', user: 'x', filePath: '/', permission: 'read' }),

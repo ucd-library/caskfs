@@ -97,6 +97,23 @@ async function runAclCliFlow(env, dataFile) {
   r = await runCask(['acl', 'public-set', dir, 'true'], { env });
   assert.strictEqual(r.code, 0, `public-set failed: ${r.stderr}`);
 
+  r = await runCask(['acl', 'list', '--regex', `^${dir}$`], { env });
+  assert.strictEqual(r.code, 0, `list failed: ${r.stderr}`);
+  assert.strictEqual(r.stdout.trim(), `${dir} (public)`, `unexpected acl list output:\n${r.stdout}`);
+
+  // -P (not -p): the global -p is --public-user, which would run this as PUBLIC and be denied
+  r = await runCask(['acl', 'list', '-P', '--regex', `^${dir}$`], { env });
+  assert.strictEqual(r.code, 0, `list -P failed: ${r.stderr}`);
+  assert.strictEqual(r.stdout.trim(), `${dir} (public)`, `unexpected acl list -P output:\n${r.stdout}`);
+
+  r = await runCask(['acl', 'list', '--public-only', '--regex', `^${dir}$`, '--details'], { env });
+  assert.strictEqual(r.code, 0, `list --public-only --details failed: ${r.stderr}`);
+  assert.ok(r.stdout.includes(dir) && r.stdout.includes('Public Read Access: Yes'), `unexpected acl list --public-only --details output:\n${r.stdout}`);
+
+  r = await runCask(['acl', 'list', '--regex', `^${dir}$`, '--details'], { env });
+  assert.strictEqual(r.code, 0, `list --details failed: ${r.stderr}`);
+  assert.ok(r.stdout.includes(role) && r.stdout.includes('Public Read Access: Yes'), `unexpected acl list --details output:\n${r.stdout}`);
+
   r = await runCask(['acl', 'test', dir, user, 'read'], { env });
   assert.strictEqual(r.code, 0, `test failed: ${r.stderr}`);
   assert.strictEqual(r.stdout.trim(), 'true', `expected 'true' from acl test:\n${r.stdout}`);
@@ -136,6 +153,27 @@ async function runAclCliFlow(env, dataFile) {
 // ---------------------------------------------------------------------------
 // Direct-PG mode CLI tests
 // ---------------------------------------------------------------------------
+
+describe('CLI – option definitions', () => {
+  it('no subcommand option reuses a global short flag from opts-wrapper.js', async () => {
+    // Commander parses the global options (registered on every program by optsWrapper)
+    // anywhere on the command line, so a subcommand option sharing a global short flag is
+    // silently swallowed by the global one (e.g. `serve -p 4000` became --public-user).
+    const binDir = path.resolve(__dirname, '..', 'src', 'bin');
+    const wrapperSrc = await fs.readFile(path.join(binDir, 'opts-wrapper.js'), 'utf8');
+    const globalShorts = [...wrapperSrc.matchAll(/\.option\(\s*'(-[A-Za-z]),/g)].map(m => m[1]);
+    assert.ok(globalShorts.length > 0, 'expected to find global short flags in opts-wrapper.js');
+
+    const collisions = [];
+    for ( const file of (await fs.readdir(binDir)).filter(f => f.endsWith('.js') && f !== 'opts-wrapper.js') ) {
+      const src = await fs.readFile(path.join(binDir, file), 'utf8');
+      for ( const m of src.matchAll(/\.option\(\s*'(-[A-Za-z]),\s*(--[\w-]+)/g) ) {
+        if ( globalShorts.includes(m[1]) ) collisions.push(`${file}: ${m[1]}, ${m[2]}`);
+      }
+    }
+    assert.deepStrictEqual(collisions, [], `subcommand options collide with global short flags ${globalShorts.join(' ')}`);
+  });
+});
 
 describe('CLI – direct-pg mode', () => {
   let caskFs;

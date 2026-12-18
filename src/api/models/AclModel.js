@@ -60,6 +60,10 @@ class AclModel extends BaseModel {
     window.dispatchEvent(new CustomEvent('caskfs-directory-acl-changed', { detail: { directory } }));
   }
 
+  getDirectoryAcls(opts={}, appStateOptions={}) {
+    return this.service.getDirectoryAcls(opts, appStateOptions);
+  }
+
   getRoles(opts={}, appStateOptions={}) {
     return this.service.getRoles(opts, appStateOptions);
   }

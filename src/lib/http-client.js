@@ -772,6 +772,26 @@ class HttpCaskFsClient {
   }
 
   /**
+   * @method getDirectoryAcls
+   * @description List directories that own an ACL via GET /acl/directories, sorted by path
+   * ascending, optionally filtered by a case-insensitive path regex. Global admin only.
+   * @param {Object|CaskFSContext} [context] context or object with regex/publicOnly/limit/offset/includePermissions properties
+   * @returns {Promise<Object>} {total, directories: [{directory, directoryId, public, modified, permissions?}]}
+   */
+  async getDirectoryAcls(context={}) {
+    const { regex, publicOnly, limit, offset, includePermissions } = this._extract(context);
+    const params = new URLSearchParams();
+    if ( regex ) params.set('regex', regex);
+    if ( publicOnly ) params.set('public', 'true');
+    if ( includePermissions ) params.set('permissions', 'true');
+    if ( limit !== undefined && limit !== null ) params.set('limit', limit);
+    if ( offset !== undefined && offset !== null ) params.set('offset', offset);
+    const qs = params.toString();
+    const res = await this._fetch(`${this.baseUrl}/acl/directories${qs ? `?${qs}` : ''}`);
+    return res.json();
+  }
+
+  /**
    * @method getUsers
    * @description List defined users via GET /acl/users, optionally filtered/paginated. Global admin only.
    * @param {Object|CaskFSContext} [context] context or object with search/limit/offset properties

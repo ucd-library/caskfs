@@ -279,6 +279,48 @@ describe('/acl HTTP API — global roles/users routes', () => {
     assert.strictEqual(res.status, 403);
   });
 
+  it('GET /acl/directories rejects a directory-scoped (non-global) admin with 403', async () => {
+    const res = await fetch(`${baseUrl}/acl/directories`, { headers: userHeader('local-only-admin') });
+    assert.strictEqual(res.status, 403);
+  });
+
+  it('GET /acl/directories lists directory ACLs for a global admin, with regex, permissions and 400 on bad regex', async () => {
+    const admin = userHeader('global-admin-2');
+    await caskFs.write({ filePath: '/http-dacl/b/file.txt', data: Buffer.from('x'), requestor: 'setup', ignoreAcl: true });
+    await caskFs.write({ filePath: '/http-dacl/a/file.txt', data: Buffer.from('x'), requestor: 'setup', ignoreAcl: true });
+
+    let res = await jsonFetch(`${baseUrl}/acl/directory/http-dacl/b/public`, { method: 'PUT', headers: admin, body: { public: true } });
+    assert.strictEqual(res.status, 200);
+    res = await jsonFetch(`${baseUrl}/acl/directory/http-dacl/a/permissions`, {
+      method: 'POST', headers: admin, body: { principal: 'http-dacl-role', permission: 'read' }
+    });
+    assert.strictEqual(res.status, 200);
+
+    res = await fetch(`${baseUrl}/acl/directories?regex=${encodeURIComponent('^/HTTP-DACL/')}`, { headers: admin });
+    assert.strictEqual(res.status, 200);
+    let body = await res.json();
+    assert.strictEqual(body.total, 2);
+    assert.deepStrictEqual(body.directories.map(d => [d.directory, d.public]), [['/http-dacl/a', false], ['/http-dacl/b', true]]);
+    assert.strictEqual(body.directories[0].permissions, undefined);
+
+    res = await fetch(`${baseUrl}/acl/directories?regex=${encodeURIComponent('^/http-dacl/')}&public=true`, { headers: admin });
+    body = await res.json();
+    assert.strictEqual(body.total, 1);
+    assert.deepStrictEqual(body.directories.map(d => d.directory), ['/http-dacl/b']);
+
+    res = await fetch(`${baseUrl}/acl/directories?regex=${encodeURIComponent('^/http-dacl/a$')}&permissions=true`, { headers: admin });
+    body = await res.json();
+    assert.deepStrictEqual(body.directories[0].permissions, [{ permission: 'read', principalType: 'role', principalName: 'http-dacl-role' }]);
+
+    res = await fetch(`${baseUrl}/acl/directories?regex=${encodeURIComponent('^/http-dacl/')}&limit=1&offset=1`, { headers: admin });
+    body = await res.json();
+    assert.strictEqual(body.total, 2);
+    assert.deepStrictEqual(body.directories.map(d => d.directory), ['/http-dacl/b']);
+
+    res = await fetch(`${baseUrl}/acl/directories?regex=${encodeURIComponent('([')}`, { headers: admin });
+    assert.strictEqual(res.status, 400);
+  });
+
   it('GET /acl/users rejects a directory-scoped (non-global) admin with 403', async () => {
     const res = await fetch(`${baseUrl}/acl/users`, { headers: userHeader('local-only-admin') });
     assert.strictEqual(res.status, 403);

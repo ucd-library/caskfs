@@ -1,5 +1,5 @@
 import { getLogger } from './logger.js';
-import { AclAccessError } from './errors.js';
+import { AclAccessError, InvalidRegexError } from './errors.js';
 import config from './config.js';
 import path from 'path';
 
@@ -700,33 +700,93 @@ class Acl {
 
   /**
    * @method getRootDirectoryAcls
-   * @description Get all root directory ACLs.
+   * @description Get the directories that own an ACL (have a root_directory_acl row), sorted
+   * by path ascending, optionally filtered by a case-insensitive POSIX regex on the directory
+   * path and paginated. Directories that only inherit an ACL are not included.
    *
    * @param {Object} opts
    * @param {Object} opts.dbClient Required. database client instance
-   * @param {Number} opts.limit Optional. number of results to return. default 100
-   * @param {Number} opts.offset Optional. number of results to skip. default 0
-   * 
-   * @returns {Promise<Array>} list of root directory ACLs
+   * @param {String} [opts.regex] optional case-insensitive regex filter on directory path
+   * @param {Boolean} [opts.publicOnly=false] only include directories whose ACL is public
+   * @param {Number} [opts.limit=25] max rows to return
+   * @param {Number} [opts.offset=0] rows to skip
+   * @param {Boolean} [opts.includePermissions=false] include each directory's permissions
+   *   as an array of {permission, principalType, principalName}
+   *
+   * @returns {Promise<Object>} {total, directories: [{directory, directoryId, public, modified, permissions?}]}
    */
   async getRootDirectoryAcls(opts={}) {
-    let {dbClient} = opts;
+    let { dbClient, regex, includePermissions, publicOnly } = opts;
     if( !dbClient ) {
       throw new Error('dbClient is required');
     }
+    let limit = opts.limit != null ? Number(opts.limit) : 25;
+    let offset = opts.offset != null ? Number(opts.offset) : 0;
+    const schema = config.database.schema;
 
-    let limit = opts.limit || 100;
-    let offset = opts.offset || 0;
+    let params = [];
+    let conditions = [];
+    if( regex ) {
+      params.push(regex);
+      conditions.push(`d.fullname ~* $${params.length}`);
+    }
+    if( publicOnly ) {
+      conditions.push('rda.public = true');
+    }
+    const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+    params.push(limit);
+    const limitIdx = params.length;
+    params.push(offset);
+    const offsetIdx = params.length;
 
-    let res = await dbClient.query(`
-      SELECT 
-        rda.*,
-        d.fullname AS directory 
-      FROM ${config.database.schema}.root_directory_acl rda
-      LEFT JOIN ${config.database.schema}.directory d ON rda.directory_id = d.directory_id
-      LIMIT $1 OFFSET $2
-    `, [limit, offset]);
-    return res.rows;
+    let permissionsSelect = '';
+    let permissionsJoin = '';
+    if( includePermissions ) {
+      permissionsSelect = `, COALESCE(perms.permissions, '[]'::json) AS permissions`;
+      permissionsJoin = `
+        LEFT JOIN LATERAL (
+          SELECT json_agg(
+            json_build_object(
+              'permission', p.permission,
+              'principalType', p.principal_type,
+              'principalName', COALESCE(r.name, u.name)
+            ) ORDER BY p.principal_type, COALESCE(r.name, u.name), p.permission
+          ) AS permissions
+          FROM ${schema}.acl_permission p
+          LEFT JOIN ${schema}.acl_role r ON p.principal_type = 'role' AND p.principal_id = r.role_id
+          LEFT JOIN ${schema}.acl_user u ON p.principal_type = 'user' AND p.principal_id = u.user_id
+          WHERE p.root_directory_acl_id = rda.root_directory_acl_id
+        ) perms ON true`;
+    }
+
+    let res;
+    try {
+      res = await dbClient.query(`
+        SELECT
+          d.fullname AS directory,
+          d.directory_id AS "directoryId",
+          rda.public,
+          rda.modified,
+          COUNT(*) OVER() AS total
+          ${permissionsSelect}
+        FROM ${schema}.root_directory_acl rda
+        JOIN ${schema}.directory d ON rda.directory_id = d.directory_id
+        ${permissionsJoin}
+        ${where}
+        ORDER BY d.fullname ASC
+        LIMIT $${limitIdx} OFFSET $${offsetIdx}`, params);
+    } catch(e) {
+      // 2201B = invalid_regular_expression
+      if( e.code === '2201B' ) {
+        throw new InvalidRegexError(regex, e.message);
+      }
+      throw e;
+    }
+
+    return {
+      total: res.rows[0] ? parseInt(res.rows[0].total, 10) : 0,
+      directories: res.rows.map(({total, ...r}) => r)
+    };
   }
 
   /**

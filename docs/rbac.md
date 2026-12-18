@@ -98,6 +98,15 @@ Remove a user from a role.
 
 CLI: `cask acl user-role-remove <username> <role> [options]`
 
+### List Directory ACLs
+List every directory that owns an ACL (not ones that only inherit), sorted by path. `--regex`
+filters with a case-insensitive regular expression on the path; `--public-only` (`-P`) lists only public
+directories; `--details` prints each
+directory's public flag and permissions as YAML. Requires the global admin role. In the
+webapp, this list is the **Directories** tab on the Access page.
+
+CLI: `cask acl list [-r <regex>] [-P] [-d] [-l <limit>] [-o <offset>] [options]`
+
 ### Get Directory ACL
 Get the ACL for a directory. Each entry in `Permissions` shows the `permission`, the
 `principalType` (`role` or `user`), and the `principalName`.
