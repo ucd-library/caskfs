@@ -6,10 +6,12 @@ import config from '../../config.js';
 
 import '../components/caskfs-principal-list.js';
 import '../components/caskfs-principal-relations.js';
+import '../components/caskfs-acl-directory-list.js';
 
 /**
  * @description Global roles/users management page. Left nav switches between a Roles tab and
- * a Users tab (caskfs-principal-list), each showing one searchable/paginated list at a time.
+ * a Users tab (caskfs-principal-list), each showing one searchable/paginated list at a time,
+ * and a Directories tab (caskfs-acl-directory-list) listing every directory that owns an ACL.
  * Clicking a row drills into a detail view (caskfs-principal-relations) for managing that
  * role's members or that user's roles. Gated to global admins via the "Access" nav link in
  * caskfs-app.tpl.js - a directory-scoped-only admin has no legitimate use for creating/deleting

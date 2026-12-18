@@ -56,7 +56,7 @@ program
   .command('export <root-dir> [file]')
   .description('Export files under a CaskFS path to a .tar.gz archive')
   .option('-a, --include-acl', 'include ACL roles, users, and permissions in the archive', false)
-  .option('-p, --include-auto-partition', 'include auto-partition and auto-bucket rules in the archive', false)
+  .option('-P, --include-auto-partition', 'include auto-partition and auto-bucket rules in the archive', false)
   .option('-y, --yes', 'skip confirmation prompt', false)
   .action(async (rootDir, file, options) => {
     handleGlobalOpts(options);

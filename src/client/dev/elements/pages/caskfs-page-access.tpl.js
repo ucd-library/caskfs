@@ -103,23 +103,40 @@ function renderAccessAdmin() {
           @click=${() => this._onTabClick('users')}>
           Users
         </button>
+        <button
+          class="nav-item ${this.activeTab === 'directories' ? 'active' : ''}"
+          @click=${() => this._onTabClick('directories')}>
+          Directories
+        </button>
       </nav>
       <div class="access-content">
-        ${this.selected
-          ? html`
-            <caskfs-principal-relations
-              mode=${this.activeTab === 'roles' ? 'role-members' : 'user-roles'}
-              .name=${this.selected}
-              @caskfs-principal-relations-back=${this._onRelationsBack}>
-            </caskfs-principal-relations>
-          `
-          : html`
-            <caskfs-principal-list
-              type=${this.activeTab === 'roles' ? 'role' : 'user'}
-              @caskfs-principal-list-select=${this._onListSelect}>
-            </caskfs-principal-list>
-          `}
+        ${this.activeTab === 'directories'
+          ? html`<caskfs-acl-directory-list></caskfs-acl-directory-list>`
+          : renderPrincipals.call(this)}
       </div>
     </div>
+  `;
+}
+
+/**
+ * @description Render the Roles/Users tab content: the principal list, or the drill-down
+ * relations view when a row is selected.
+ * @returns {TemplateResult}
+ */
+function renderPrincipals() {
+  if ( this.selected ) {
+    return html`
+      <caskfs-principal-relations
+        mode=${this.activeTab === 'roles' ? 'role-members' : 'user-roles'}
+        .name=${this.selected}
+        @caskfs-principal-relations-back=${this._onRelationsBack}>
+      </caskfs-principal-relations>
+    `;
+  }
+  return html`
+    <caskfs-principal-list
+      type=${this.activeTab === 'roles' ? 'role' : 'user'}
+      @caskfs-principal-list-select=${this._onListSelect}>
+    </caskfs-principal-list>
   `;
 }

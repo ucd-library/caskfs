@@ -128,6 +128,44 @@ program.command('role-list')
     await endClient(cask);
   });
 
+program.command('list')
+  .description('List directories that own an ACL, sorted by path')
+  .option('-r, --regex <pattern>', 'filter by a case-insensitive regex on the directory path')
+  .option('-P, --public-only', 'only list public directories', false)
+  .option('-d, --details', 'show public flag and permissions for each directory (YAML)', false)
+  .option('-l, --limit <n>', 'max directories to return', '100')
+  .option('-o, --offset <n>', 'directories to skip', '0')
+  .action(async (options={}) => {
+    handleGlobalOpts(options);
+    const cask = getClient(options);
+    let resp = await cask.getDirectoryAcls({
+      regex: options.regex,
+      publicOnly: options.publicOnly,
+      includePermissions: options.details,
+      limit: Number(options.limit),
+      offset: Number(options.offset),
+      requestor: options.requestor
+    });
+
+    if( options.details ) {
+      let pObj = {};
+      for( const d of resp.directories ) {
+        pObj[d.directory] = {
+          'Public Read Access': d.public ? 'Yes' : 'No',
+          'Permissions': (d.permissions || []).filter(p => p.principalName !== null && p.permission !== null)
+        };
+      }
+      if( resp.directories.length ) console.log(stringifyYaml(pObj));
+    } else {
+      console.log(resp.directories.map(d => d.directory + (d.public ? ' (public)' : '')).join('\n'));
+    }
+
+    if( resp.total > resp.directories.length + Number(options.offset) ) {
+      console.log(`\n(showing ${resp.directories.length} of ${resp.total} - use --offset to page)`);
+    }
+    await endClient(cask);
+  });
+
 program.command('public-set <directory> <permission>')
   .description('Set a directory as public.  Permission should be true or false')
   .action(async (directory, permission, options={}) => {

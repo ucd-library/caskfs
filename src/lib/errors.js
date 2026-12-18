@@ -31,3 +31,10 @@ export class DuplicateFileError extends Error {
     this.name = 'DuplicateFileError';
   }
 }
+export class InvalidRegexError extends Error {
+  constructor(regex, detail) {
+    super(`Invalid regular expression "${regex}"${detail ? `: ${detail}` : ''}`);
+    this.name = 'InvalidRegexError';
+    this.regex = regex;
+  }
+}

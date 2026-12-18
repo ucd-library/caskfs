@@ -283,6 +283,51 @@ class AclService extends BaseService {
   }
 
   /**
+   * @description List directories that own an ACL, sorted by path ascending, optionally
+   * filtered by a case-insensitive regex on the path. Global admin only.
+   * @param {Object} opts
+   * @param {String} [opts.regex] - case-insensitive regex filter on directory path
+   * @param {Boolean} [opts.publicOnly] - only include directories whose ACL is public
+   * @param {Number} [opts.limit]
+   * @param {Number} [opts.offset]
+   * @param {Object} modelAppStateOptions
+   * @returns {Promise<Object>} store record; payload is {total, directories: [{directory, directoryId, public, modified}]}
+   */
+  async getDirectoryAcls(opts={}, modelAppStateOptions={}) {
+    const id = await digest({...opts});
+    const store = this.store.data.directoryAcls;
+
+    const appStateOptions = serviceUtils.mergeAppStateOptions(
+      { errorSettings: {message: 'Unable to list directory ACLs'} },
+      modelAppStateOptions
+    );
+
+    const params = new URLSearchParams();
+    if ( opts.regex ) params.set('regex', opts.regex);
+    if ( opts.publicOnly ) params.set('public', 'true');
+    if ( opts.limit !== undefined && opts.limit !== null ) params.set('limit', opts.limit);
+    if ( opts.offset !== undefined && opts.offset !== null ) params.set('offset', opts.offset);
+    const qs = params.toString();
+
+    await this.checkRequesting(
+      id, store,
+      () => this.request({
+        url : `${this.baseUrl}/directories${qs ? `?${qs}` : ''}`,
+        parseResponseJson: true,
+        checkCached : () => store.get(id),
+        onUpdate : resp => this.store.set(
+          {...resp, id},
+          store,
+          null,
+          appStateOptions
+        )
+      })
+    );
+
+    return store.get(id);
+  }
+
+  /**
    * @description List defined roles, optionally filtered/paginated.
    * @param {Object} [opts]
    * @param {String} [opts.search]

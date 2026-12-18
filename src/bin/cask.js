@@ -127,7 +127,7 @@ program
   .option('-b, --bucket <bucket>', 'Target bucket when copying to GCS')
   .option('-y, --yes', 'Skip the confirmation prompt', false)
   .option('-m, --copy-metadata', 'Copy metadata from source to destination (cask: → cask: only)', false)
-  .option('-p, --copy-partitions', 'Copy partition keys from source to destination (cask: → cask: only)', false)
+  .option('-P, --copy-partitions', 'Copy partition keys from source to destination (cask: → cask: only)', false)
   .action(async (sourcePath, destPath, options) => {
     silenceLoggers();
     handleGlobalOpts(options);
@@ -661,7 +661,7 @@ program
   .description('Read literal (text) values from the RDF store with optional filters')
   .option('-g, --graph <graph-uri>', 'Only include literals in the specified graph')
   .option('-s, --subject <subject-uri>', 'Only include literals with the specified subject URI')
-  .option('-p, --predicate <predicate>', 'Only include literals with the specified predicate')
+  .option('-P, --predicate <predicate>', 'Only include literals with the specified predicate')
   .option('-f, --file-path <file-path>', 'Only include literals associated with the specified file path')
   .option('-k, --partition-keys <keys>', 'Only include literals associated with files having the specified partition keys (comma-separated)')
   .option('-l, --limit <number>', 'Limit the number of results returned', parseInt)
@@ -698,7 +698,7 @@ program
   .command('rel <file-path>')
   .alias('relationships')
   .description('Get relationships for a file in the CASK FS')
-  .option('-p, --predicate <predicate>', 'Only include relationships with the specified predicate, comma-separated')
+  .option('-P, --predicate <predicate>', 'Only include relationships with the specified predicate, comma-separated')
   .option('-k, --partition-keys <keys>', 'Only include relationships with the specified partition keys (comma-separated)')
   .option('-g, --graph <graph-uri>', 'Only include relationships in the specified graph')
   .option('-s, --subject <subject-uri>', 'Only include relationships with the specified subject URI')
@@ -728,7 +728,7 @@ program
 program
   .command('find')
   .description('Get files that have any of the following:')
-  .option('-p, --predicate <predicate>', 'Only include files with the specified predicate')
+  .option('-P, --predicate <predicate>', 'Only include files with the specified predicate')
   .option('-k, --partition-keys <keys>', 'Only include files with the specified partition keys (comma-separated)')
   .option('-g, --graph <graph-uri>', 'Only include files in the specified graph')
   .option('-s, --subject <subject-uri>', 'Only include files with the specified subject URI')
@@ -953,7 +953,7 @@ program
 program
   .command('serve')
   .description('Start the CaskFs web application')
-  .option('-p, --port <port>', 'Port to run the web application on')
+  .option('-P, --port <port>', 'Port to run the web application on')
   .option('-r, --path-prefix <path-prefix>', 'Path prefix to mount the web application at')
   .option('-d, --disable-acl', 'Disable ACL checks for all requests (not recommended)')
   .option('-I, --allow-impersonation', 'Let the webapp act as any username via a dev-only impersonation control (never use outside local development)')

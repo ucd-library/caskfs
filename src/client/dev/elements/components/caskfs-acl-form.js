@@ -54,8 +54,16 @@ export default class CaskfsAclForm extends Mixin(LitElement)
   }
 
   willUpdate(props) {
-    if ( props.has('directory') && this.directory && !this._loaded ) {
-      this._loaded = true;
+    // The dialog modal re-renders the same template on every open, so Lit reuses this element
+    // with a new `directory`. Track which directory was loaded (not just "loaded once") and reset
+    // per-directory state on change, or the previous directory's ACL would be shown.
+    if ( props.has('directory') && this.directory && this.directory !== this._loadedDirectory ) {
+      this._loadedDirectory = this.directory;
+      this.acl = null;
+      this.errorMessage = '';
+      this.addPrincipalType = 'role';
+      this.addPrincipalName = '';
+      this.addPermission = 'read';
       this._load();
     }
   }
@@ -76,7 +84,10 @@ export default class CaskfsAclForm extends Mixin(LitElement)
   async _load() {
     this.loading = true;
     this.errorMessage = '';
-    const req = await this.AclModel.getDirectoryAcl(this.directory, { errorSettings: { suppressError: true } });
+    const directory = this.directory;
+    const req = await this.AclModel.getDirectoryAcl(directory, { errorSettings: { suppressError: true } });
+    // the dialog may have been reopened for another directory while this request was in flight
+    if ( directory !== this.directory ) return;
     this.loading = false;
     if ( req.state === 'error' ) {
       const status = req.error?.response?.status;

@@ -44,6 +44,14 @@ const listQueryValidator = new Validator({
   offset: { type: 'positiveIntegerOrZero' }
 });
 
+const directoryListQueryValidator = new Validator({
+  regex:       { type: 'string' },
+  public:      { type: 'boolean' },
+  permissions: { type: 'boolean' },
+  limit:       { type: 'positiveInteger' },
+  offset:      { type: 'positiveIntegerOrZero' }
+});
+
 /**
  * @description Parse+clamp the shared search/limit/offset query params used by the paginated
  * roles/users/membership list endpoints.
@@ -63,6 +71,31 @@ function parseListQuery(query) {
 // Directory ACL - per-directory 'admin' permission, enforced by
 // caskFs.canUpdateDirAcl() inside each of these caskFs methods.
 // ---------------------------------------------------------------------------
+
+/**
+ * GET /acl/directories
+ * @description List directories that own an ACL (not ones that only inherit), sorted by path
+ * ascending. Optionally filtered by `?regex=` (case-insensitive POSIX regex on the directory
+ * path), `?public=true` (only public directories), paginated via `?limit=&offset=` (default 25, max 100), and with `?permissions=true`
+ * each directory's permissions are included. Admin-only. An invalid regex returns 400.
+ */
+router.get('/directories', async (req, res) => {
+  try {
+    const { regex, public: publicOnly, permissions, limit, offset } = directoryListQueryValidator.validate(req.query || {});
+    const resp = await caskFs.getDirectoryAcls({
+      regex: regex || undefined,
+      publicOnly: !!publicOnly,
+      includePermissions: !!permissions,
+      limit: Math.min(limit ?? 25, MAX_LIST_LIMIT),
+      offset: offset ?? 0,
+      requestor: getRequestor(req)
+    });
+    resp.directories.forEach(d => d.public = !!d.public);
+    res.status(200).json(resp);
+  } catch (e) {
+    return handleError(res, req, e);
+  }
+});
 
 /**
  * GET /acl/directory/*\/my-permission
